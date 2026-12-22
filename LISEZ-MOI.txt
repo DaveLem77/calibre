@@ -1,0 +1,4 @@
+Décompresse le dossier et ouvre index.html dans Chrome ou Edge.
+Le code HTML, le CSS et le JavaScript sont dans index.html. Le tableau catalog contient les 23 références, les montants en cents par format et les liens vers les pages sources. Le dossier photos contient les visuels des distributeurs. Conserve les noms et les sous-dossiers.
+Les prix publics ont été relevés le 21 décembre 2026. Ils ne se mettent pas à jour automatiquement. Vérifie chaque offre et les frais avant de commander.
+Mes prix conserve les tarifs que tu saisis ou importes dans ton navigateur. La copie locale et la version en ligne ne partagent pas le stockage.
