@@ -1,0 +1,13 @@
+CALIBRE — mise à jour du 23 décembre 2026
+
+Décompresse cette archive dans Téléchargements, hors de ton dépôt.
+Prérequis Windows : Git, Node.js 22 ou 24 et une identité Git configurée.
+Double-clique sur Mettre-a-jour.cmd. Le script cherche le dossier calibre du Bureau Windows (y compris un Bureau redirigé dans OneDrive). Il vérifie que le dépôt est propre et compatible avec la version 10 ou 11. Il applique le correctif à public et adapte le fichier test-liste.cjs précédent s’il est reconnu. Il crée un commit sur la branche actuelle. Il ne change pas le dépôt distant et ne fait aucun push.
+Pour cibler un autre dossier, depuis le dossier extrait, exécute node mise-a-jour.cjs "C:\chemin\calibre".
+Si la création du commit échoue après application, vérifie git status et git diff --cached avant de terminer le commit.
+Dans ton dépôt, vérifie git status -sb et git log -1 puis lance git push si la branche distante est configurée.
+Pour un premier envoi, vérifie git remote -v puis utilise git push -u origin HEAD si origin correspond bien à ton dépôt.
+Si la version est différente, compare le code complet fourni dans Calibre avec tes fichiers. Ne remplace pas ton dossier .git.
+
+Pour essayer la version complète séparément, ouvre Calibre/Calibre.cmd ou exécute npm start dans Calibre, puis visite http://127.0.0.1:4173. Tests avec npm test. Le serveur Node est requis pour consulter les marchands.
+Les recherches sont transmises aux fournisseurs activés. Les données personnelles de la liste restent dans ton navigateur, séparément pour chaque adresse de site. Les prix peuvent provenir de relevés antérieurs. Les économies proposées comparent le matériel avant frais et taxes. Les scénarios de cueillette dépendent des succursales répertoriées et des horaires. La recherche de regroupements est limitée à 5 000 combinaisons, sans garantie du minimum de déplacements. Les stocks et les tarifs restent à confirmer auprès du fournisseur.

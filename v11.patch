@@ -1,0 +1,407 @@
+diff --git a/public/app.js b/public/app.js
+index 2b664b4..c3c1534 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -172,15 +172,18 @@ function offers(p,qty=1){
+  }
+  return list.sort((a,b)=>Number(b.price!=null)-Number(a.price!=null)||(a.price??Infinity)-(b.price??Infinity))
+ }
+-function setTab(v){switchScreen(v)}
++function setTab(v){
++ if(!v&&!orders)return switchScreen(false)
++ orders=v;showBasket()
++}
+ function render(){
+- save();$('compare').classList.toggle('active',!orders);$('orders').classList.toggle('active',orders);$('work').hidden=orders
++ save();$('compare').classList.toggle('active',!orders);$('orders').classList.toggle('active',orders);$('work').hidden=false
+  $('ship').classList.toggle('on',shipping());$('pick').classList.toggle('on',!shipping());$('fees').hidden=!shipping()
+  $('loc').innerHTML=icon('pin')+esc(ready()?state.where.label+(shipping()?'':' · '+state.radius+' km'):shipping()?'Code postal requis':'Choisir un lieu')
+- $('pageTitle').textContent=orders?'Ma liste de matériel':'Comparer les prix'
+- $('logistics').hidden=orders
+- $('mode').hidden=orders
+- const p=!orders&&chosen>=0?all()[chosen]:null
++ $('pageTitle').textContent='Comparer les prix'
++ $('logistics').hidden=false
++ $('mode').hidden=false;recentSearches()
++ const p=chosen>=0?all()[chosen]:null
+  productHeader(p)
+  if(p)productBoard(p)
+  else $('summary').innerHTML=''
+@@ -190,7 +193,7 @@ function results(){drawResults()}
+ $('query').oninput=beginSearch
+ $('query').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(displayed.length===1)selectMatch(0);else lookup()}}
+ function choose(i,line=-1){
+- editing=line;draft=line<0?1:state.materials[line].qty;notice=""
++ remember();editing=line;draft=line<0?1:state.materials[line].qty;notice=""
+  clearTimeout(delay);requestID++;pending=0;chosen=i;$('query').value='';$('query').blur();orders=false;render();if(!modal.open&&Object.keys(all()[i].offers).length)lookup(true)
+  $('productHeader').scrollIntoView({block:'start',behavior:'instant'})
+ }
+diff --git a/public/index.html b/public/index.html
+index eccef71..2b5def5 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -1,5 +1,5 @@
+ <!doctype html><html lang=fr-CA><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Calibre • Achats électriques</title>
+-<link rel=stylesheet href="base.css"><link rel=stylesheet href="app.css"><body><div id="welcome" hidden aria-hidden="true"><div class=brand><svg viewBox="0 0 40 40"><path fill="#fa5119" d="M12 3h27l-5 9H17l-5 9 4 7h18l-5 9H10L1 21zm7 13h14l-5 9H14z"/></svg>Calibre</div></div>
++<link rel=stylesheet href="base.css"><link rel=stylesheet href="app.css"><link rel=stylesheet href="studio.css"><body><div id="welcome" hidden aria-hidden="true"><div class=brand><svg viewBox="0 0 40 40"><path fill="#fa5119" d="M12 3h27l-5 9H17l-5 9 4 7h18l-5 9H10L1 21zm7 13h14l-5 9H14z"/></svg>Calibre</div></div>
+ <script>
+ (()=>{
+  const el=document.getElementById('welcome')
+@@ -15,18 +15,18 @@
+ })()
+ </script><header><nav><div class=brand><svg viewBox="0 0 40 40"><path fill="#fa5119" d="M12 3h27l-5 9H17l-5 9 4 7h18l-5 9H10L1 21zm7 13h14l-5 9H14z"/></svg>Calibre</div><div class=tabs><button id=compare onclick="setTab(false)">Comparateur</button><button id=orders onclick="setTab(true)">Ma liste</button></div>
+ <select id=mode aria-label="Type de prix"><option value="catalog">Prix publics</option><option value="real">Mes prix</option></select></nav></header>
+-<main>
++<main id=desk><div class=hero><div class=scale aria-hidden=true></div>
+ <div class=line><h1 id=pageTitle>Comparer les prix</h1><div class=actions><button onclick="suppliers()"><i data-i=shop></i>Fournisseurs</button></div></div>
+ <div class="line logistics" id=logistics><div class=segment><button id=pick onclick="selectMode('pick')"><i data-i=shop></i>Cueillette aujourd’hui</button><button id=ship onclick="selectMode('ship')"><i data-i=truck></i>Livraison</button></div><div class=actions><button id=loc onclick="locate()"></button><button id=fees onclick="suppliers()">Frais de livraison</button></div></div>
+ 
+-<div id=work>
+-<section class=card><div class="line pad"><div class=search><input maxlength=90 id=query autocomplete=off type=search aria-label="Rechercher un produit" placeholder="Produit, marque ou code"></div><button class=primary onclick="lookup()" aria-label="Rechercher en direct"><i data-i=search></i></button><button class=add onclick="custom()"><i data-i=plus></i>Nouvel article</button></div>
++</div><div id=work>
++<section class=card><div class="line pad"><div class=search><input maxlength=90 id=query autocomplete=off type=search aria-label="Rechercher un produit" placeholder="Produit, marque ou référence…"></div><button class=primary onclick="lookup()" aria-label="Rechercher en direct"><i data-i=search></i></button><button class=add onclick="custom()"><i data-i=plus></i>Nouvel article</button></div>
+ <div id=results aria-live=polite></div></section>
+-<div id=productHeader></div><div id=summary></div></div>
+-<div id=basket></div>
++<div id=recent></div><div id=productHeader></div><div id=summary></div></div>
++<div id=mini></div>
+ <footer id=status></footer>
+ <details><summary>Sources, prix et disponibilité</summary><p>Prix en dollars canadiens, hors taxes. Les mots de recherche sont transmis aux marchands en ligne (Lumen, Independent Electric Supply, Maple Electric Supply, Canada Breakers, Covalin, Jenco Canada, LED Warehouse, Trades Pro Supply, Mississauga Hardware et Aurora Industry), sauf exclusion dans les fournisseurs. Les prix horodatés proviennent des réponses de leurs sites et peuvent dépendre de leur cache. Les autres offres sont des relevés Web consultés le 21 décembre 2026, parfois à partir de pages indexées plus anciennes. Les prix peuvent varier en magasin. Les prix Web de référence ne garantissent ni le stock ni la desserte du lieu choisi. Les derniers tarifs publics saisis sans offre Web sont mémorisés par fournisseur et par succursale, sans reconduire la confirmation de disponibilité. Les prix au mètre sont distincts des prix par rouleau. Vérifie les conditionnements marqués « article » sur la fiche du fournisseur. Les marques et les modèles figurent dans une seule liste. Ajouter une offre conserve le tarif et le modèle du marchand dans ta liste.</p>
+ <p>La localisation estime les distances à vol d’oiseau à partir du secteur postal ou de la ville. La liste des succursales est partielle. Les données de secteur proviennent de <a href="https://download.geonames.org/export/zip/" target=_blank rel=noopener>GeoNames</a> sous licence <a href="https://creativecommons.org/licenses/by/4.0/" target=_blank rel=noopener>CC BY 4.0</a>. Les répertoires de <a href="https://www.lumen.ca/fr/succursales">Lumen</a> et de <a href="https://stores.homedepot.ca/qc/fr.html">Home Depot</a> complètent les fiches locales.</p>
+ <p>Les heures régulières et exceptionnelles sont celles publiées lors du relevé du 21 décembre 2026. Les jours fériés sans horaire publié restent à vérifier. Les ouvertures sont calculées à l’heure de l’Est. Aucune connexion aux inventaires ni aux caisses des détaillants. Les confirmations sont saisies par toi pour le lieu, le mode, la date et la quantité indiqués. Vérifie les frais, les délais et les formats sur les sites avant de commander. La liste ne passe aucune commande. Seules tes données de ce navigateur sont conservées. Le GPS est facultatif.</p></details></main>
+-<dialog id=modal><form id=form><div class=line><h2 id=title></h2><button aria-label="Fermer" type=button onclick="modal.close()"><i data-i=close></i></button></div><div id=fields></div><p id=err class=danger role=alert></p><div class=actions><button id=submit class=primary>Enregistrer</button></div></form></dialog>
+-<script src="catalogue.js"></script><script src="utils.js"></script><script src="pickup.js"></script><script src="search.js"></script><script src="material.js"></script><script src="app.js"></script></html>
++<dialog id=drawer aria-labelledby=drawerTitle><div class="line drawerHead"><h2 id=drawerTitle>Ma liste de matériel</h2><button onclick="setTab(false)" aria-label="Fermer ma liste"><i data-i=close></i></button></div><div id=basket></div></dialog><dialog id=modal><form id=form><div class=line><h2 id=title></h2><button aria-label="Fermer" type=button onclick="modal.close()"><i data-i=close></i></button></div><div id=fields></div><p id=err class=danger role=alert></p><div class=actions><button id=submit class=primary>Enregistrer</button></div></form></dialog>
++<script src="catalogue.js"></script><script src="utils.js"></script><script src="pickup.js"></script><script src="search.js"></script><script src="material.js"></script><script src="studio.js"></script><script src="app.js"></script></html>
+diff --git a/public/material.js b/public/material.js
+index 95ffc12..d263a8b 100644
+--- a/public/material.js
++++ b/public/material.js
+@@ -43,17 +43,23 @@ function productHeader(p){
+ function pickQuote(j){
+  const r=displayedQuotes[j],p=all()[chosen]
+  if(!p||!r)return
++ const btn=document.querySelectorAll('.selectPrice')[j]
++ if(btn){btn.innerHTML=icon('check');btn.disabled=true;btn.classList.add('added')}
+  commitLine(p,r,r.offer)
+ }
+-function commitLine(p,r,o){
++function makeLine(p,r,o,qty){
+  const method=shipping()?'ship':r.store?'pick':'web'
+  const description=r.other||[p.brand,idFrom(p)].filter(Boolean).join(' · ')
+  const exactPhoto=p.photos.find(x=>x[2]===r.n)?.[0]
+  const img=exactPhoto||p.photos[0]?.[0]
+- const entry={ref:p.ref,n:r.n,qty:draft,price:r.price,title:p.title,unit:p.unit,pic:img,illustration:!!r.other&&!exactPhoto,description,variant:!!r.other,
++ const entry={ref:p.ref,n:r.n,qty,price:r.price,title:p.title,unit:p.unit,pic:img,illustration:!!r.other&&!exactPhoto,description,variant:!!r.other,
+   url:r.url,method,place:method==='ship'?state.where?.post||'':r.store?.[4]||'',date:day(),
+   checkKey:o?key(p,r.n,o.store):null,freightKey:method==='ship'&&ready()?context(r.n):null,
+   channel:personal()?'real':'catalog',unavailable:!!p.unavailable?.[r.n],outside:shipping()&&zone(r.n)===false}
++ return entry
++}
++function commitLine(p,r,o){commitEntry(makeLine(p,r,o,draft))}
++function commitEntry(entry){
+  const list=state.materials
+  const equal=list.findIndex((x,i)=>i!==editing&&['ref','n','place','method','channel','price','description'].every(k=>x[k]===entry[k]))
+  if(equal>=0&&entry.qty+list[equal].qty<=999999){
+@@ -62,8 +68,9 @@ function commitLine(p,r,o){
+  }else if(editing>=0)list[editing]=entry
+  else list.push(entry)
+  const changed=editing>=0
+- switchScreen(changed)
+- notice=(changed?'Choix mis à jour':'Ajouté')+' · '+p.title+' chez '+r.n
++ if(changed)switchScreen(true)
++ else {save();pulseAdded()}
++ notice=(changed?'Choix mis à jour':'Ajouté')+' · '+entry.title+' chez '+entry.n
+  showBasket()
+ }
+ function editLine(i){
+@@ -133,6 +140,7 @@ function totalText(t){
+ function refreshTotals(){
+  const t=totals()
+  $('grandTotal').innerHTML=totalText(t)
++ $('plans').innerHTML=planHTML()
+  t.sets.forEach((g,j)=>{
+   $('subtotal'+j).textContent=g.n?money(g.subtotal):'—'
+   for(const i of g.lines){
+@@ -145,16 +153,20 @@ function refreshTotals(){
+ }
+ function showBasket(){
+  const t=totals(),count=state.materials.length
+- $('orders').textContent='Ma liste'+(count?' ('+count+')':'')
++ if(!count)$('mini').innerHTML=''
++ $('orders').innerHTML='Ma liste'+(count?' <span class=badge>'+count+'</span>':'')
++ const drawer=$('drawer')
++ if(orders&&!drawer.open)drawer.showModal()
++ if(!orders&&drawer.open)drawer.close()
+  const countText=count+' article'+(count>1?'s':'')
+  const feedback=notice?'<span class=feedback>'+icon('check')+esc(notice)+'</span>':''
+  if(!orders){
+-  $('basket').innerHTML=count?'<section class="card miniList"><div>'+feedback+'<b>Ma liste · '+countText+' · '+money(t.goods+t.freight)+'</b></div><button class=seeList onclick="setTab(true)">Voir ma liste '+icon('next')+'</button></section>':''
++  $('mini').innerHTML=count?'<section class="card miniList"><div>'+feedback+'<b>Ma liste · '+countText+' · '+money(t.goods+t.freight)+'</b></div><button class=seeList onclick="setTab(true)">Voir ma liste '+icon('next')+'</button></section>':''
+   return
+  }
+- if(!count){$('basket').innerHTML='<section class="card emptyList"><h2>Ta liste est vide</h2><p>Recherche un produit et ajoute-le chez le fournisseur de ton choix.</p><button class=primary onclick="setTab(false)">Rechercher un produit</button></section>';return}
+- $('basket').innerHTML=feedback+'<section class="card listTotal"><div id=grandTotal>'+totalText(t)+'</div><button class=primary onclick="setTab(false)">'+icon('plus')+' Ajouter un produit</button></section>'+t.sets.map((g,j)=>{
++ if(!count){$('basket').innerHTML='<section class="card emptyList"><h2>Ta liste est vide</h2><p>Recherche un produit et ajoute-le chez le fournisseur de ton choix.</p><button class=primary onclick="switchScreen(false)">Rechercher un produit</button></section>';return}
++ $('basket').innerHTML=feedback+'<section class="card listTotal"><div id=grandTotal>'+totalText(t)+'</div><button class=primary onclick="switchScreen(false)">'+icon('plus')+' Ajouter un produit</button></section>'+t.sets.map((g,j)=>{
+   const where=g.method==='pick'?'Cueillette · '+g.place:g.method==='ship'?'Livraison · '+(g.place||'Code postal à préciser'):'Achat en ligne'
+   return '<section class="card storeBlock"><div class=storeHead><div class=logo>'+(g.n?brand(g.n):icon('shop'))+'</div><div><h2>'+esc(g.n||'À compléter')+'</h2><small>'+esc(g.n?where:'Ancien panier')+'</small></div><div><small>Matériel</small><b id="subtotal'+j+'">'+(g.n?money(g.subtotal):'—')+'</b></div></div>'+g.lines.map(listLine).join('')+'</section>'
+- }).join('')+'<div class="line listFoot"><small>Prix conservés lors de l’ajout. Les suggestions ne modifient pas tes choix.</small><button onclick="clearMaterials()">Vider la liste</button></div>'
++ }).join('')+'<div id=plans>'+planHTML()+'</div><div class="line listFoot"><small>Prix conservés lors de l’ajout. Les suggestions ne modifient pas tes choix.</small><button onclick="clearMaterials()">Vider la liste</button></div>'
+ }
+diff --git a/public/pickup.js b/public/pickup.js
+index 1c3e4a7..2ef3a2d 100644
+--- a/public/pickup.js
++++ b/public/pickup.js
+@@ -109,6 +109,7 @@ function quoteMeta(r,j){
+  return location+'<button class=offerInfo onclick="verify('+i+')" aria-label="Détails de '+esc(r.n)+'">'+esc(status)+' '+icon('edit')+'</button>'
+ }
+ function productBoard(p){
++ const expanded=new Set(Array.from(document.querySelectorAll('details.moreInfo[open]'),el=>el.dataset.vendor))
+  const q=draft,rows=productQuotes(p)
+  displayedQuotes=rows
+  const available=rows.filter(a=>!p.unavailable?.[a.n])
+@@ -123,7 +124,8 @@ function productBoard(p){
+   const caption=[model,note,label].filter(Boolean).join(' · ')
+   const name=r.url?external(r.url,r.n):esc(r.n)
+   const action=editing>=0?'Choisir':'Ajouter'
+-  html+='<div class=priceOffer><span class=logo>'+brand(r.n)+'</span><div class=offerName><b>'+name+'</b><small>'+esc(caption)+'</small>'+quoteMeta(r,j)+'</div><div class=offerBuy><strong>'+cost(r.price)+'</strong>'+(q>1?'<small>'+money(Math.round(r.price+1e-6))+' / '+esc(p.unit)+'</small>':'')+'<button class=selectPrice aria-label="'+(editing>=0?'Choisir ':'Ajouter chez ')+esc(r.n)+'" onclick="pickQuote('+j+')">'+icon(editing>=0?'check':'plus')+action+'</button></div></div>'
++  const meta=quoteMeta(r,j)
++  html+='<div class="priceOffer '+(r===top&&available.length>1?'lowest':'')+'"><span class=logo>'+brand(r.n)+'</span><div class=offerName><b>'+name+'</b>'+(r===top&&available.length>1?'<span class=bestTag>Prix le plus bas</span>':'')+'<small>'+esc(caption)+'</small>'+(meta?'<details class=moreInfo data-vendor="'+esc(r.n)+'" '+(expanded.has(r.n)?'open':'')+'><summary>'+esc(r.offer.status)+'</summary>'+meta+'</details>':'')+'</div><div class=offerBuy><strong>'+cost(r.price)+'</strong>'+(q>1?'<small>'+money(Math.round(r.price+1e-6))+' / '+esc(p.unit)+'</small>':'')+'<button class=selectPrice aria-label="'+(editing>=0?'Choisir ':'Ajouter chez ')+esc(r.n)+'" onclick="pickQuote('+j+')">'+icon(editing>=0?'check':'plus')+'<span>'+action+'</span></button></div></div>'
+  }
+- $('summary').innerHTML='<section class="summary card priceBoard"><div class=balance><div class=eyebrow>TOTAL LE PLUS BAS · '+esc(p.title)+'</div><div class=amount>'+(top?cost(top.price):'—')+'</div><div class=gain>'+esc(description)+'</div><div class=meta>'+q+' × '+esc(p.unit)+' · Hors taxes et livraison</div>'+(delta?'<div class=diff>'+money(delta)+' d’écart entre les prix</div>':'')+'</div><div class=ledger>'+(html||'<div class=pad>Aucun montant disponible pour le moment.</div>')+refreshLine(p)+'</div></section>'
++ $('summary').innerHTML='<section class="summary card priceBoard"><div class=balance><button class=showPic aria-label="Voir les photos" onclick="gallery()">'+photo(p)+'</button><div class=eyebrow>PRIX LE PLUS BAS</div><div class=amount>'+(top?cost(top.price):'—')+'</div><div class=gain>'+esc(description)+'</div><div class=meta>'+q+' × '+esc(p.unit)+' · Hors taxes et livraison</div>'+(delta?'<div class=diff>'+money(delta)+' d’écart entre les prix</div>':'')+'</div><div class=ledger>'+(html||'<div class=pad>Aucun montant disponible pour le moment.</div>')+refreshLine(p)+'</div></section>'
+ }
+diff --git a/public/search.js b/public/search.js
+index 6f5e0e4..5975922 100644
+--- a/public/search.js
++++ b/public/search.js
+@@ -141,7 +141,7 @@ function drawResults(){
+  $('results').innerHTML='<div class="searchNote"><b>'+matches.length.toLocaleString('fr-CA')+' résultat'+(matches.length>1?'s':'')+'</b> '+esc(statusLine())+filter+'</div><div class=matches>'+displayed.map((p,i)=>{
+ 
+  return '<button onclick="selectMatch('+i+')" class=match>'+photo(p)+'<span><b>'+esc(p.title)+'</b><small>'+esc([p.brand,idFrom(p),p.unit].filter(Boolean).join(' · '))+'</small>'+quotedRange(p)+'</span>'+icon('next')+'</button>'
+- }).join('')+(matches.length>limit?'<button class=pad onclick="limit+=40;drawResults()">Afficher plus de résultats</button>':'')+(moreLumen&&!pending?'<button class=pad onclick="lookup(false,true)">Page suivante chez Lumen</button>':'')+'</div>'+(multiOnly&&!matches.length?'<div class=pad>Décoche le filtre pour voir aussi les modèles avec un seul tarif.</div>':!matches.length&&!pending&&!waiting?'<div class=pad>Essaie le numéro du fabricant ou un nom plus court. '+external('https://www.lumen.ca/fr/recherche/'+encodeURIComponent(q),'Chercher chez Lumen')+'</div>':'')
++ }).join('')+(matches.length>limit?'<button class=pad onclick="limit+=40;drawResults()">Afficher plus de résultats</button>':'')+(moreLumen&&!pending?'<button class=pad onclick="lookup(false,true)">Page suivante chez Lumen</button>':'')+'</div>'+(!matches.length&&(pending||waiting)?'<div class=skeleton aria-hidden=true></div>':'')+(multiOnly&&!matches.length?'<div class=pad>Décoche le filtre pour voir aussi les modèles avec un seul tarif.</div>':!matches.length&&!pending&&!waiting?'<div class=pad>Essaie le numéro du fabricant ou un nom plus court. '+external('https://www.lumen.ca/fr/recherche/'+encodeURIComponent(q),'Chercher chez Lumen')+'</div>':'')
+ }
+ function selectMatch(i){
+  const p=displayed[i]
+diff --git a/public/studio.css b/public/studio.css
+new file mode 100644
+index 0000000..152c20d
+--- /dev/null
++++ b/public/studio.css
+@@ -0,0 +1,114 @@
++:root{--ink:#18181b;--orange:#ff6321;--line:#e8e8e8;--green:#126b4a}
++body{background:#f8f9fa;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
++header{border-color:var(--line)}
++.brand{letter-spacing:-1.45px;gap:7px;font-size:25px}
++.brand path{fill:var(--orange)}
++main,nav{width:min(1100px,92%)}
++button,select,.segment,.step{border-radius:12px}
++button{transition:color .16s,background .16s,transform .16s,border-color .16s}
++button:active{transform:scale(.974)}
++button:focus-visible,summary:focus-visible{outline:2px solid #ec661e;outline-offset:2px}
++.card{border:1px solid var(--line);border-radius:20px;box-shadow:0 3px 9px #1a1c2303}
++.hero{position:relative}
++.hero h1{font-size:clamp(29px,4vw,44px);font-weight:650;letter-spacing:-.052em}
++.scale{height:5px;width:64px;background:repeating-linear-gradient(90deg,var(--orange) 0 2px,transparent 2px 8px);margin-bottom:16px}
++.home .hero{padding:58px 0 0;background:url(coil.svg) no-repeat right 162px top 0 / 196px auto}
++.home .logistics{margin-top:46px}
++.segment{background:#eceef0}
++.segment .on{box-shadow:0 1px 4px #15181c12}
++#work>.card{box-shadow:0 9px 30px #1b222709,0 2px 5px #1b222704}
++#work>.card:focus-within{border-color:#cccdd0}
++#work .line.pad{padding:12px}
++#work .search{min-width:0}
++#work #query{background:transparent;border:0;box-shadow:none;outline:none;font-size:17px;width:100%;min-width:0}
++#work .pad>.primary{height:46px;width:48px;background:#202023;border-radius:14px}
++#work .pad>.primary:hover{background:#444448}
++#work .add{height:46px;background:#f7f8f9;border:none}
++#recent:not(:empty){display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:18px 4px;color:#67696d;font-size:13px}
++#recent button{padding:7px 12px;font-weight:450;border-radius:20px;overflow-wrap:anywhere}
++#recent button:last-child{background:none;border:none;padding:6px}
++.match{padding-block:14px;animation:appear .22s ease-out}
++.matches{max-height:54vh}
++.skeleton{height:188px;background:linear-gradient(105deg,transparent 30%,#ffffffa6 50%,transparent 70%) 0 0 / 200% 100%,repeating-linear-gradient(#f3f4f5 0 46px,white 46px 63px);animation:shine 1.2s infinite;margin:12px 22px}
++@keyframes shine{to{background-position:-200% 0,0 0}}
++#productHeader .pickHead{border:none;background:transparent;box-shadow:none;padding:10px 0}
++.pickHead .product{background:transparent}
++.pickHead .product img{display:none}
++#summary .priceBoard{align-items:start;overflow:visible;background:#fff}
++#summary .balance{background:white;color:var(--ink);border-radius:20px;padding:28px;position:sticky;top:12px}
++#summary .balance :is(.eyebrow,.meta){color:#67696e}
++#summary .balance .gain{color:var(--ink)}
++#summary .diff{color:var(--green);max-width:none}
++.showPic{border:none;padding:0;width:100%;margin:0 auto 28px;display:grid;place-items:center;cursor:zoom-in}
++.showPic img{width:100%;height:210px;object-fit:contain}
++.showPic svg{width:70px;height:70px;color:#bbb}
++#summary .ledger{border-left:1px solid var(--line);width:100%;border-radius:0 20px 20px 0;overflow:hidden}
++.priceOffer{padding:21px 19px}
++.lowest{background:#f0faf5}
++.bestTag{display:inline-block;font-weight:600;color:var(--green);font-size:11px;margin-left:8px}
++.lowest strong{color:var(--green)}
++.offerBuy strong{font-size:21px;letter-spacing:-.7px}
++.offerBuy button.selectPrice{width:39px;height:39px;min-height:39px;border-radius:50%;padding:0;color:#333;background:white;border:1px solid #dfe1e3;display:flex}
++.offerBuy button.selectPrice span{display:none}
++.offerBuy button.selectPrice svg{width:18px;height:18px}
++.offerBuy button.selectPrice:is(:hover,.added){color:var(--green);border-color:#8fc9ae;background:#f6fffa}
++.offerName details.moreInfo{margin:6px 0 0;padding:0;border:0;color:#53555a;font-size:12px}
++.moreInfo summary{font-size:12px;font-weight:500;cursor:pointer}
++#mini{position:sticky;bottom:14px;z-index:3}
++#mini .miniList{box-shadow:0 5px 24px #161c2412;background:#fffffffa;animation:appear .23s ease-out}
++.badge{display:inline-block;background:#ffeadf;color:#a43809;border-radius:20px;padding:3px 7px;margin-left:4px;font-size:12px}
++.pulse .badge,#grandTotal b{animation:bump .36s ease-out}
++body:has(#drawer[open]){overflow:hidden}
++#drawer{margin:0 0 0 auto;padding:0 22px 32px;width:min(680px,100%);max-width:100%;height:100dvh;max-height:100dvh;overflow:auto;background:#f8f9fa;border:none;border-radius:22px 0 0 22px}
++#drawer[open]{animation:slide .27s cubic-bezier(.2,.75,.3,1)}
++#drawer::backdrop{background:#13161842;backdrop-filter:blur(3px)}
++.drawerHead{position:sticky;top:0;background:#f8f9faf7;z-index:2;padding:21px 0 12px}
++.drawerHead h2{font-size:23px;letter-spacing:-.9px}
++#drawer .materialRow{grid-template-columns:50px minmax(0,1fr) auto;gap:10px;padding:16px}
++#drawer .lineName{grid-area:1/2;min-height:0}
++#drawer .listThumb{grid-area:1/1;align-self:start}
++#drawer .remove{grid-area:1/3;align-self:start;justify-self:end}
++#drawer .step{grid-area:2/2;justify-self:start}
++#drawer .extended{grid-area:2/3}
++#drawer .storeHead{padding:16px}
++.optimizer{padding:20px}
++.optimizer h2{margin-bottom:12px}
++.optimizer button{width:100%;display:flex;align-items:center;gap:8px;border:none;border-top:1px solid var(--line);border-radius:0;padding:16px 0;text-align:left}
++.optimizer button span{flex:1}
++.optimizer small{font-weight:400}
++.optimizer .potential,.saveHint{color:var(--green)}
++@keyframes slide{from{transform:translateX(100%)}}
++@keyframes appear{from{opacity:.4;transform:translateY(4px)}}
++@keyframes bump{50%{transform:scale(1.06);color:var(--green)}}
++@media(max-width:850px){
++.home .hero{background:none;padding:14px 0 0}
++.home .logistics{margin-top:20px}
++#summary .priceBoard{display:block}
++#summary .balance{position:static;display:block;padding:18px;min-height:152px}
++#summary .showPic{float:left;width:33%;margin:0 14px 0 0}
++.showPic img{height:115px}
++#summary .amount{font-size:30px}
++#summary .meta,#summary .diff{margin-top:6px}
++#summary .ledger{border:0;border-top:1px solid var(--line);border-radius:0 0 20px 20px}
++}
++@media(max-width:620px){
++main,nav{width:94%}
++.hero>.line:first-of-type{gap:5px}
++.hero>.line:not(.logistics) .actions{width:auto}
++.hero>.line:not(.logistics) button{background:none;border:none;color:#59595e;font-size:12px;padding:4px}
++.hero h1{font-size:25px}
++.scale{margin-bottom:9px}
++#work #query{font-size:16px;padding:9px 3px}
++#work .pad>.primary,#work .pad>.add{height:41px}
++.priceOffer{padding:15px 10px;gap:9px}
++.offerBuy strong{font-size:17px}
++.bestTag{display:block;margin:4px 0 0}
++#drawer{padding:0 10px 25px;border-radius:0}
++#drawer .materialRow{padding:12px;grid-template-columns:42px minmax(0,1fr) auto}
++#drawer .step{grid-column:1/3}
++#drawer .storeHead{flex-wrap:wrap}
++#mini .miniList{padding:12px}
++}
++@media(prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important;transition:none!important}}
++#summary .balance img,.priceOffer .logo img{opacity:1}
++#summary .ledger .priceOffer .offerName .moreInfo summary{line-height:1.6}
+diff --git a/public/studio.js b/public/studio.js
+new file mode 100644
+index 0000000..d443485
+--- /dev/null
++++ b/public/studio.js
+@@ -0,0 +1,94 @@
++const drawerEl=$('drawer')
++drawerEl.addEventListener('cancel',e=>{e.preventDefault();setTab(false)})
++drawerEl.addEventListener('click',e=>{if(e.target===drawerEl&&e.clientX<drawerEl.getBoundingClientRect().left)setTab(false)})
++function remember(){
++ const q=$('query').value.trim()
++ if(q.length>=2)state.recent=[q,...(state.recent||[]).filter(t=>fold(t)!==fold(q))].slice(0,4)
++}
++function recentSearches(){
++ const home=chosen<0&&!$('query').value
++ $('desk').classList.toggle('home',home)
++ $('recent').innerHTML=home&&state.recent?.length?'<span>Récentes</span>'+state.recent.map((q,i)=>'<button onclick="repeatQuery('+i+')">'+esc(q)+'</button>').join('')+'<button aria-label="Effacer les recherches récentes" onclick="state.recent=[];save();recentSearches()">'+icon('close')+'</button>':''
++}
++function repeatQuery(i){$('query').value=state.recent[i];beginSearch()}
++function pulseAdded(){
++ $('orders').classList.add('pulse')
++ setTimeout(()=>{$('orders').classList.remove('pulse')
++ for(const b of document.querySelectorAll('.selectPrice.added')){
++ b.innerHTML=icon('plus')+'<span>Ajouter</span>';b.disabled=false;b.classList.remove('added')
++ }},800)
++}
++const stopKey=x=>JSON.stringify([x.n,x.method,x.place])
++// A full plan only uses the same model and the selected fulfilment context.
++function alternatives(x){
++ const p=all().find(p=>p.ref===x.ref)
++ if(!p||!x.n||x.method==='ship'&&(!shipping()||x.place!==(state.where?.post||''))||x.method==='pick'&&shipping())return []
++ const prev=[$('mode').value,draft,offerList]
++ try{
++  $('mode').value=x.channel||'catalog';draft=x.qty
++  const rows=productQuotes(p),out=[]
++  for(const r of rows){
++   if(p.unavailable?.[r.n]||zone(r.n)===false)continue
++   if(x.variant?r.other!==x.description:!!r.other)continue
++   for(const o of r.options||[null]){
++    if(o?.inactive)continue
++    const item=makeLine(p,o?{...r,price:o.price,store:o.store,url:o.url}:r,o,x.qty)
++    if(x.method==='pick'&&item.method!=='pick'||x.method==='web'&&item.method==='ship')continue
++    out.push(item)
++   }
++  }
++  return out.sort((a,b)=>lineCost(a)-lineCost(b)||Number(b.n===x.n)-Number(a.n===x.n))
++ }finally{[$('mode').value,draft,offerList]=prev}
++}
++function optionsFor(rows,priceOnly=false){
++ if(!rows.length||rows.some(r=>!r.length))return [null,null,null]
++ function plan(lines){
++  return {lines,count:new Set(lines.map(stopKey)).size,cost:lines.reduce((t,x)=>t+lineCost(x),0)}
++ }
++ const cheap=plan(rows.map(r=>r[0]))
++ if(priceOnly)return [cheap]
++ let few=cheap,one=null
++ for(const k of new Set(rows[0].map(stopKey))){
++  const lines=rows.map(r=>r.find(x=>stopKey(x)===k))
++  if(lines.every(Boolean)){const a=plan(lines);if(!one||a.cost<one.cost)one=a}
++ }
++ if(one)return [cheap,one,one]
++ // Search store covers, branching only on a still-uncovered product.
++ const seen=new Set()
++ function visit(keys){
++  if(keys.size>few.count||seen.size>=5000)return
++  const id=JSON.stringify([...keys].sort())
++  if(seen.has(id))return
++  seen.add(id)
++  const lines=rows.map(r=>r.find(x=>keys.has(stopKey(x))))
++  const missing=rows.filter((_,i)=>!lines[i]).sort((a,b)=>a.length-b.length)[0]
++  if(!missing){
++   const a=plan(lines)
++   if(a.count<few.count||a.count===few.count&&a.cost<few.cost)few=a
++  }else if(keys.size<few.count)for(const x of missing)visit(new Set([...keys,stopKey(x)]))
++ }
++ if(cheap.count>2&&!one)visit(new Set())
++ return [cheap,few,one]
++}
++const titles=['Meilleur prix trouvé','Moins de fournisseurs','Tout au même endroit']
++function plans(){
++ const rows=state.materials.map(alternatives)
++ if(state.materials.some(x=>x.method==='ship')&&state.materials.some(x=>x.method!=='ship'))return [null,null,null]
++ const local=rows.map(r=>r.filter(x=>x.method!=='web'&&x.place))
++ const cheap=optionsFor(rows,true)[0]
++ const [,few,one]=optionsFor(local)
++ return [cheap,few,one]
++}
++function planHTML(){
++ const base=totals().goods,ps=plans()
++ const saving=ps[0]?base-ps[0].cost:0
++ return '<section class="card optimizer"><h2>Optimiser mes achats</h2>'+(saving>0?'<p class=potential>Jusqu’à '+money(saving)+' de moins sur le matériel</p>':saving<0?'<p>Ton total enregistré est inférieur de '+money(-saving)+' au meilleur prix trouvé.</p>':'')+ps.map((p,i)=>'<button '+(!p?'disabled':'onclick="previewPlan('+i+')"')+'><span>'+(!i||shipping()?titles[i]:i===1?'Moins de déplacements':titles[i])+'<small>'+(p?(p.count===1?esc(p.lines[0].n):p.count+' points d’achat'):'Aucune combinaison complète')+'</small></span>'+(p?'<b>'+money(p.cost)+'</b>'+icon('next'):'')+'</button>').join('')+'<small>Même référence ou variante, avant taxes et livraison. Utilise le même mode de réception pour toute la liste. Les deux dernières options exigent une succursale ou une destination. Vérifie le stock avant de partir.</small></section>'
++}
++function previewPlan(i){
++ const p=plans()[i]
++ if(!p)return
++ const before=totals().goods,diff=before-p.cost
++ popup(i===1&&!shipping()?'Moins de déplacements':titles[i],p.lines.map(x=>'<p><b>'+x.qty+' × '+esc(x.title)+'</b><br>'+esc(x.n)+' · '+money(lineCost(x))+'<small>'+esc(x.place||'Web')+' · '+esc(warning(x))+'</small></p>').join('')+'<h2>'+money(p.cost)+' avant frais et taxes</h2><p>'+(!diff?'Même coût de matériel':money(Math.abs(diff))+(diff>0?' de moins':' de plus'))+' par rapport à ta liste.</p>',()=>{
++ state.materials=p.lines;notice='Liste mise à jour'
++ },'Appliquer à ma liste')
++}
